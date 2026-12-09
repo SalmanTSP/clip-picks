@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172623"><title>Cutshift — субтитры после монтажа</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ec;color:#162721;font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:24px clamp(16px,5vw,58px) 55px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #adb9ab;padding:0 0 16px}header strong{letter-spacing:-.06em;font-size:26px}header strong::before{content:'//';color:#1f785c;padding-right:7px}small,.micro{font:13px/1.5 ui-monospace,monospace;color:#445b50}h1{font-size:clamp(36px,6.4vw,70px);letter-spacing:-.065em;line-height:1.04;margin:36px 0 14px;max-width:15ch}p{margin:8px 0 17px;max-width:66ch}h2{font-size:20px;letter-spacing:-.035em;margin:0}section{border:1px solid #b9c3b8;background:#fffef9;padding:20px;border-radius:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:26px 0 14px}textarea{width:100%;margin-top:12px;padding:12px;resize:vertical;min-height:145px;border:1px solid #aeb9af;border-radius:6px;background:#fcfcf7;font:14px/1.6 ui-monospace,monospace;color:inherit}button,.pick{font:600 14px/1.35 inherit;font-family:inherit;font-size:14px;font-weight:650;cursor:pointer;border:1px solid #8e9f91;background:white;color:#233f31;border-radius:6px;padding:8px 13px}button:hover,.pick:hover{background:#e5efdf}button:disabled{opacity:.45;cursor:default}#save{background:#204f3b;color:white;border:0;padding:12px 19px}#msg{color:#31533b}#msg.bad{color:#9e342b}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #dfe4db;vertical-align:top}td:nth-child(-n+2){font:12px/1.6 ui-monospace,monospace;white-space:nowrap}td:last-child{white-space:pre-wrap;overflow-wrap:anywhere}label{cursor:pointer}.scroll{overflow:auto;max-height:420px}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #ee922d}input[type=file]{max-width:100%;font-size:13px}footer{margin-top:18px}details{margin-top:12px}summary{cursor:pointer}@media(max-width:680px){.grid{grid-template-columns:1fr}section{padding:14px}header small{font-size:11px}}
+</style>
+<main><header><strong>Cutshift</strong><small>Монтаж субтитров · SRT</small></header>
+<h1>Вырезал сцену? Подтяни титры.</h1><p>Загрузи исходные субтитры и укажи, какие куски видео ты удалил. Получишь SRT для укороченной версии.</p><button id="demo">Попробовать на примере</button>
+<div class="grid"><section><h2><label for="src">Исходные субтитры</label></h2><p class="micro">Файл SRT в UTF-8 или текст из буфера</p><input type="file" id="file" aria-label="Выбрать файл субтитров" accept=".srt"><textarea id="src" spellcheck="false" placeholder="Вставь сюда содержимое SRT"></textarea></section>
+<section><h2><label for="cuts">Удалённые интервалы</label></h2><p class="micro">Время в исходном видео. По одному интервалу на строку. Можно указывать миллисекунды.</p><textarea id="cuts" spellcheck="false" placeholder="00:04 - 00:08&#10;01:12.500 - 01:19"></textarea></section></div>
+<section><div class="row"><h2>Проверка монтажа</h2><button id="save" disabled>Скачать новый SRT ↓</button></div><p id="msg" role="status">Добавь субтитры, чтобы увидеть результат.</p><div class="scroll"><table hidden id="preview"><thead><tr><th>Было</th><th>Стало</th><th>Реплика</th></tr></thead><tbody></tbody></table></div>
+<details><summary>Что происходит с фразой на стыке?</summary><p>Если вырезана часть реплики, её время показа сокращается. Текст сохраняется целиком, а строка получает пометку «проверить текст». Без записи отдельных слов нельзя определить, какие слова попали под нож.</p></details></section><footer class="micro">Файлы обрабатываются в этой вкладке. Можно сохранить страницу и работать без интернета.</footer></main>
+<script>
+'use strict';
+function ms(value){
+ const match=/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[,.](\d{1,3}))?$/.exec(value.trim());
+ if(!match||+match[3]>=60||(match[1]!==undefined&&+match[2]>=60))throw Error('Неверное время «'+value+'». Пример: 01:23.500 или 00:01:23,500.');
+ return ((Number(match[1]||0)*60+Number(match[2]))*60+Number(match[3]))*1000+Number((match[4]||'').padEnd(3,'0'));
+}
+function stamp(t){return [Math.floor(t/3600000),Math.floor(t/60000)%60,Math.floor(t/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')+','+String(t%1000).padStart(3,'0')}
+function parseSrt(text){
+ if(!text.trim())throw Error('Добавь исходные субтитры.');
+ return text.trim().replace(/\r\n?/g,'\n').split(/\n[ \t]*\n+/).map((block,i)=>{
+  const lines=block.split('\n');if(/^\d+$/.test(lines[0].trim()))lines.shift();
+  const range=lines.shift().trim().split(/\s*-->\s*/);if(range.length!==2||!lines.length)throw Error('Блок '+(i+1)+': нужны таймкоды и текст.');
+  const a=ms(range[0]),b=ms(range[1]);if(a>=b)throw Error('Блок '+(i+1)+': конец должен быть позже начала.');
+  return {a,b,text:lines.join('\n')};
+ });
+}
+function intervals(text){
+ const sorted=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((line,i)=>{
+  const pair=line.split(/\s*(?:-->|[-–—])\s*/);if(pair.length!==2)throw Error('Интервал '+(i+1)+': укажи начало и конец через тире.');
+  const a=ms(pair[0]),b=ms(pair[1]);if(b<=a)throw Error('Интервал '+(i+1)+': конец должен быть позже начала.');
+  return [a,b];
+ }).sort((a,b)=>a[0]-b[0]);const merged=[];
+ for(const pair of sorted){const last=merged.at(-1);if(last&&last[1]>=pair[0])last[1]=Math.max(last[1],pair[1]);else merged.push(pair)}
+ return merged;
+}
+function conform(cues,cuts){
+ let sum=0;const segments=cuts.map(([a,b])=>{const before=sum;sum+=b-a;return {a,b,before}});
+ function project(t){let l=0,r=segments.length;while(l<r){const m=Math.floor((l+r)/2);if(segments[m].a<=t)l=m+1;else r=m}if(l===0)return t;const s=segments[l-1];return t-s.before-Math.min(t-s.a,s.b-s.a)}
+ return cues.map(cue=>({...cue,start:project(cue.a),end:project(cue.b)}));
+}
+function serialize(rows){return rows.filter(r=>r.start<r.end).map((r,i)=>(i+1)+'\r\n'+stamp(r.start)+' --> '+stamp(r.end)+'\r\n'+r.text.replace(/\n/g,'\r\n')).join('\r\n\r\n')+'\r\n'}
+const $=id=>document.getElementById(id);
+let output='',name='subtitles',readId=0;
+function render(){
+ output='';$('save').disabled=true;$('preview').hidden=true;const body=document.querySelector('tbody');body.replaceChildren();
+ try{const cues=parseSrt($('src').value),cuts=intervals($('cuts').value),rows=conform(cues,cuts);
+ const kept=rows.filter(r=>r.end>r.start),partial=r=>r.end-r.start<r.b-r.a;
+ const removed=rows.length-kept.length,review=kept.filter(partial).length;
+ $('msg').className='';$('msg').textContent='Осталось реплик: '+kept.length+' · Удалено: '+removed+' · Проверить на стыках: '+review+(rows.length>300?' · Предпросмотр первых 300 строк':'')+(!cuts.length?' · Введи интервалы, чтобы применить монтаж.':'');
+ $('preview').hidden=false;
+ for(const r of rows.slice(0,300)){const tr=body.insertRow();for(const txt of [stamp(r.a)+' → '+stamp(r.b),r.end===r.start?'Удалена':stamp(r.start)+' → '+stamp(r.end),r.text+(r.start<r.end&&partial(r)?'\n↳ Проверить текст':'')])tr.insertCell().textContent=txt}
+ if(kept.length&&cuts.length){output=serialize(rows);$('save').disabled=false}
+ }catch(e){$('msg').className='bad';$('msg').textContent=e.message}
+}
+$('src').oninput=()=>{readId++;name='subtitles';render()};$('cuts').oninput=render;
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const id=++readId;try{const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());if(id!==readId)return;name=f.name.replace(/\.srt$/i,'');$('src').value=text;render()}catch{if(id!==readId)return;$('src').value='';render();$('msg').textContent='Файл не прочитан. Сохрани SRT в кодировке UTF-8.'}finally{if(id===readId)e.target.value=''}};
+$('demo').onclick=()=>{readId++;name='demo';$('src').value='1\n00:00:00,000 --> 00:00:03,000\nСегодня покажу результат.\n\n2\n00:00:04,000 --> 00:00:08,000\nТак, секунду, начну ещё раз.\n\n3\n00:00:09,000 --> 00:00:12,000\nОткроем готовый проект.\n\n4\n00:00:14,000 --> 00:00:20,000\nВот черновик, а вот готовая версия.';$('cuts').value='00:04 - 00:08\n00:14 - 00:16';render()};
+$('save').onclick=()=>{if(!output)return;const url=URL.createObjectURL(new Blob([output],{type:'application/x-subrip;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name+'-cut.srt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+</script></html>
