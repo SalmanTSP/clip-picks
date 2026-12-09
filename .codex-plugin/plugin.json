@@ -1,0 +1,19 @@
+{
+  "name": "clip-picks",
+  "version": "1.1.0",
+  "description": "Find quotable moments in transcripts or turn one spoken line into a shootable opening.",
+  "author": {
+    "name": "KRoJLik"
+  },
+  "interface": {
+    "displayName": "Clip Picks",
+    "shortDescription": "Найди кадр для шортса",
+    "longDescription": "Дай расшифровку, субтитры или одну фразу. Получи границы для монтажа или идею следующего кадра.",
+    "category": "Productivity",
+    "defaultPrompt": "Вот мой текст. Что из него можно взять для короткого ролика?",
+    "logo": "./assets/icon.png",
+    "composerIcon": "./assets/icon.png",
+    "developerName": "KRoJLik",
+    "capabilities": []
+  }
+}
