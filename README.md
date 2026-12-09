@@ -36,3 +36,9 @@
 ### For English-speaking creators
 
 Paste a transcript, attach subtitles, or start with a single spoken line. Ask “Find a self-contained clip under 20 seconds.” Clip Picks responds in your language and keeps quoted boundaries in the source language. [Example subtitles](examples/demo.srt) · [Download the plugin](dist/clip-picks.zip).
+
+### Cutshift — субтитры после монтажа
+
+Вырезал из ролика вступление или неудачные дубли? Загрузи исходный SRT и вставь список удалённых интервалов. Cutshift пересчитает время реплик и отметит места, где стоит перечитать текст. Всё работает в браузере. На странице есть пример без загрузки файлов.
+
+[Открыть Cutshift](https://salmantsp.github.io/clip-picks/cutshift/)
